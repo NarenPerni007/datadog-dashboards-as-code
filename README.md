@@ -5,7 +5,7 @@ Datadog dashboards, monitors, an SLO, and one alert triage workflow, all managed
 ## What it creates
 
 - **One service dashboard:** latency (p50/p95/p99), error rate, saturation (top hosts by CPU). The three signals an on-call engineer checks first.
-- **Two monitors:** error rate above 5% for 5 minutes, p95 latency above 1s for 10 minutes. Thresholds are loose on purpose. An alert should mean something.
+- **Three monitors:** error rate above 5% for 5 minutes, p95 latency above 1s for 10 minutes, and host CPU above 85% for 15 minutes grouped by host. The CPU monitor was added because the dashboard showed saturation but nothing alerted on it, so a pegged host only surfaced after latency had already suffered. Thresholds are loose on purpose. An alert should mean something.
 - **One SLO:** 99.9% of requests succeed over a rolling 30 days. The SLO is the contract; the monitors are the early warning.
 - **One workflow:** when the error monitor fires, the workflow emails a triage summary with the monitor link and the runbook. It does not page anyone and does not change anything. Triage stays a human decision.
 
@@ -31,6 +31,9 @@ Keys come from environment variables. They are never committed. The workflow res
 | `runbook_url` | example link | Replace with your real runbook |
 | `notify_channel` | `@slack-alerts` | Where monitor notifications go |
 | `triage_email` | `oncall@example.com` | Where the workflow sends summaries |
+| `error_rate_critical` / `error_rate_warning` | `0.05` / `0.02` | Error rate thresholds, so staging and prod can tune alerts without editing monitor queries |
+| `latency_p95_critical_seconds` | `1` | p95 latency threshold in seconds (warning fires at half of it) |
+| `cpu_critical_percent` | `85` | Host CPU threshold for the saturation monitor |
 
 ## Screenshots
 

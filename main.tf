@@ -70,17 +70,17 @@ resource "datadog_monitor" "high_error_rate" {
   name    = "[${var.env}] ${var.service} high error rate"
   type    = "metric alert"
   message = <<-EOT
-    Error rate for ${var.service} in ${var.env} is above 5% for 5 minutes.
+    Error rate for ${var.service} in ${var.env} is above ${var.error_rate_critical * 100}% for 5 minutes.
     Runbook: ${var.runbook_url}
     Team: ${var.team}
     ${var.notify_channel}
   EOT
 
-  query = "avg(last_5m):(sum:trace.requests.errors{${local.service_filter}}.as_count() / sum:trace.requests.hits{${local.service_filter}}.as_count()) > 0.05"
+  query = "avg(last_5m):(sum:trace.requests.errors{${local.service_filter}}.as_count() / sum:trace.requests.hits{${local.service_filter}}.as_count()) > ${var.error_rate_critical}"
 
   monitor_thresholds {
-    critical = 0.05
-    warning  = 0.02
+    critical = var.error_rate_critical
+    warning  = var.error_rate_warning
   }
 
   notify_no_data    = false
@@ -94,17 +94,47 @@ resource "datadog_monitor" "high_latency" {
   name    = "[${var.env}] ${var.service} high latency"
   type    = "metric alert"
   message = <<-EOT
-    p95 latency for ${var.service} in ${var.env} is above 1s for 10 minutes.
+    p95 latency for ${var.service} in ${var.env} is above ${var.latency_p95_critical_seconds}s for 10 minutes.
     Runbook: ${var.runbook_url}
     Team: ${var.team}
     ${var.notify_channel}
   EOT
 
-  query = "avg(last_10m):avg:trace.requests.latency.p95{${local.service_filter}} > 1"
+  query = "avg(last_10m):avg:trace.requests.latency.p95{${local.service_filter}} > ${var.latency_p95_critical_seconds}"
 
   monitor_thresholds {
-    critical = 1
-    warning  = 0.5
+    critical = var.latency_p95_critical_seconds
+    warning  = var.latency_p95_critical_seconds / 2
+  }
+
+  notify_no_data    = false
+  new_group_delay   = 60
+  renotify_interval = 60
+  tags              = ["service:${var.service}", "env:${var.env}", "team:${var.team}"]
+}
+
+
+# Saturation monitor. The dashboard already showed top hosts by CPU, but
+# nothing alerted on it, so a host could sit pegged until the latency
+# monitor fired and the cause still had to be hunted down. This closes
+# that gap: sustained high CPU on any host in the service filter pages
+# with the host in the group, so the first check is that host.
+resource "datadog_monitor" "high_cpu" {
+  name    = "[${var.env}] ${var.service} high host CPU"
+  type    = "metric alert"
+  message = <<-EOT
+    Host CPU for ${var.service} in ${var.env} is above ${var.cpu_critical_percent}% for 15 minutes on {{host.name}}.
+    Check the saturation widget on the service dashboard first, then the top processes on that host.
+    Runbook: ${var.runbook_url}
+    Team: ${var.team}
+    ${var.notify_channel}
+  EOT
+
+  query = "avg(last_15m):avg:system.cpu.user{${local.service_filter}} by {host} > ${var.cpu_critical_percent}"
+
+  monitor_thresholds {
+    critical = var.cpu_critical_percent
+    warning  = 75
   }
 
   notify_no_data    = false

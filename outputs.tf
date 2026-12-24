@@ -22,3 +22,8 @@ output "workflow_id" {
   description = "ID of the alert triage workflow."
   value       = datadog_workflow_automation.alert_triage.id
 }
+
+output "cpu_monitor_id" {
+  description = "ID of the high host CPU saturation monitor."
+  value       = datadog_monitor.high_cpu.id
+}
